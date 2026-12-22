@@ -33,9 +33,10 @@ def main():
             ("3. Generate NCERT + SSC GK",   [sys.executable, "create_ncert_ssc.py"]),
             ("4. Generate school dataset",   [sys.executable, "create_school_dataset.py"]),
             ("5. Generate RAG dataset",      [sys.executable, "create_rag_dataset.py"]),
-            ("6. Train model",               [sys.executable, "-u", "train.py"]),
-            ("7. Build knowledge base",      [sys.executable, "knowledge_base.py"]),
-            ("8. Export to GGUF",            [sys.executable, "export_gguf.py"]),
+            ("6. Generate conversation data",[sys.executable, "create_conversation_dataset.py"]),
+            ("7. Train model",               [sys.executable, "-u", "train.py"]),
+            ("8. Build knowledge base",      [sys.executable, "knowledge_base.py"]),
+            ("9. Export to GGUF",            [sys.executable, "export_gguf.py"]),
         ]
 
     start = time.time()

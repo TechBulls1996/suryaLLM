@@ -60,23 +60,30 @@ def load_knowledge_base(rebuild=False):
     return KnowledgeBase.load(KB_PATH)
 
 
-def format_rag_prompt(question, context_chunks):
-    if not context_chunks:
-        return f"Question: {question}\nAnswer:"
+def format_rag_prompt(question, context_chunks, thinking=False):
+    parts = []
 
-    context_parts = []
-    for i, chunk in enumerate(context_chunks, 1):
-        text = chunk["text"].strip()
-        if len(text) > 300:
-            text = text[:300] + "..."
-        context_parts.append(text)
+    if context_chunks:
+        context_parts = []
+        for i, chunk in enumerate(context_chunks, 1):
+            text = chunk["text"].strip()
+            if len(text) > 300:
+                text = text[:300] + "..."
+            context_parts.append(text)
+        parts.append(f"Context: {chr(10).join(context_parts)}")
 
-    context = "\n".join(context_parts)
-    return f"Context: {context}\nQuestion: {question}\nAnswer:"
+    parts.append(f"Question: {question}")
+
+    if thinking:
+        parts.append("Thinking:")
+    else:
+        parts.append("Answer:")
+
+    return "\n".join(parts)
 
 
-def generate_answer(model, tokenizer, prompt, device, max_tokens=200,
-                    temperature=0.7, top_k=40, top_p=0.9):
+def generate_text(model, tokenizer, prompt, device, max_tokens=200,
+                  temperature=0.7, top_k=40, top_p=0.9):
     model.eval()
     tokens = tokenizer.encode(prompt)
     max_ctx = model.config.max_seq_len
@@ -123,6 +130,22 @@ def generate_answer(model, tokenizer, prompt, device, max_tokens=200,
     return text.strip()
 
 
+def generate_with_thinking(model, tokenizer, prompt_thinking, prompt_plain,
+                           device, temperature=0.7):
+    raw = generate_text(model, tokenizer, prompt_thinking, device,
+                        max_tokens=400, temperature=temperature)
+
+    if "Answer:" in raw:
+        thinking_part = raw[:raw.index("Answer:")].strip()
+        answer_part = raw[raw.index("Answer:") + 7:].strip()
+    else:
+        thinking_part = raw
+        answer_part = generate_text(model, tokenizer, prompt_plain, device,
+                                    max_tokens=200, temperature=temperature)
+
+    return thinking_part, answer_part
+
+
 def add_user_knowledge(kb, text, source="user"):
     kb.add_document(text, source=source)
     kb.build_index()
@@ -139,6 +162,9 @@ def main():
     parser.add_argument("--device", default="auto")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild knowledge base from data/")
     parser.add_argument("--no-rag", action="store_true", help="Disable RAG, use raw model")
+    parser.add_argument("--think", action="store_true", default=True,
+                        help="Enable thinking mode (chain-of-thought reasoning)")
+    parser.add_argument("--no-think", action="store_true", help="Disable thinking mode")
     parser.add_argument("--top-k", type=int, default=3, help="Number of context chunks to retrieve")
     parser.add_argument("--temperature", type=float, default=0.7)
     args = parser.parse_args()
@@ -146,8 +172,10 @@ def main():
     if args.device == "auto":
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
 
+    thinking_enabled = args.think and not args.no_think
+
     print("=" * 55)
-    print("  suryaLLM — RAG-Enhanced Chat")
+    print("  suryaLLM — RAG-Enhanced Thinking Chat")
     print("=" * 55)
 
     print(f"\n  Loading model ({args.device})...")
@@ -167,8 +195,9 @@ def main():
 
     print(f"\n  Model: {model.count_parameters() / 1e6:.1f}M params")
     print(f"  RAG: {'ON' if rag_enabled else 'OFF'}")
+    print(f"  Thinking: {'ON' if thinking_enabled else 'OFF'}")
     print(f"  Context chunks: {args.top_k}")
-    print(f"\n  Commands: :add, :search, :stats, :save, :help, :quit")
+    print(f"\n  Commands: :add, :search, :think, :stats, :save, :help, :quit")
     print("-" * 55)
 
     while True:
@@ -190,6 +219,7 @@ def main():
         if user_input.lower() == ":help":
             print("  :add <text>     — Add knowledge to the database")
             print("  :search <query> — Test retrieval (see what context is found)")
+            print("  :think on/off   — Toggle thinking mode (chain-of-thought)")
             print("  :stats          — Knowledge base statistics")
             print("  :save           — Save knowledge base")
             print("  :rag on/off     — Toggle RAG")
@@ -231,6 +261,19 @@ def main():
                 kb.save(KB_PATH)
             continue
 
+        if user_input.lower().startswith(":think"):
+            toggle = user_input[6:].strip().lower()
+            if toggle == "off":
+                thinking_enabled = False
+                print("  Thinking mode disabled")
+            elif toggle == "on":
+                thinking_enabled = True
+                print("  Thinking mode enabled")
+            else:
+                thinking_enabled = not thinking_enabled
+                print(f"  Thinking mode {'enabled' if thinking_enabled else 'disabled'}")
+            continue
+
         if user_input.lower().startswith(":rag"):
             toggle = user_input[4:].strip().lower()
             if toggle == "off":
@@ -251,18 +294,34 @@ def main():
         if rag_enabled and kb:
             context_chunks = kb.search(user_input, top_k=args.top_k)
 
-        prompt = format_rag_prompt(user_input, context_chunks)
-
-        answer = generate_answer(
-            model, tokenizer, prompt, args.device,
-            temperature=args.temperature,
-        )
-
         if rag_enabled and context_chunks:
             sources = set(r["source"] for r in context_chunks)
             print(f"\n  [RAG: {len(context_chunks)} chunks from {', '.join(sources)}]")
 
-        print(f"\nsuryaLLM: {answer}")
+        if thinking_enabled:
+            prompt_think = format_rag_prompt(user_input, context_chunks, thinking=True)
+            prompt_plain = format_rag_prompt(user_input, context_chunks, thinking=False)
+
+            print("\nThinking...")
+            thinking, answer = generate_with_thinking(
+                model, tokenizer, prompt_think, prompt_plain,
+                args.device, temperature=args.temperature,
+            )
+
+            print(f"\nThinking Process:")
+            for line in thinking.split("\n"):
+                line = line.strip()
+                if line:
+                    print(f"  {line}")
+
+            print(f"\nsuryaLLM: {answer}")
+        else:
+            prompt = format_rag_prompt(user_input, context_chunks, thinking=False)
+            answer = generate_text(
+                model, tokenizer, prompt, args.device,
+                max_tokens=200, temperature=args.temperature,
+            )
+            print(f"\nsuryaLLM: {answer}")
 
 
 if __name__ == "__main__":
