@@ -27,11 +27,12 @@ def main():
         ]
     else:
         steps = [
-            ("1. Generate base dataset",      [sys.executable, "create_dataset.py"]),
-            ("2. Generate NCERT + SSC GK",    [sys.executable, "create_ncert_ssc.py"]),
-            ("3. Generate school dataset",    [sys.executable, "create_school_dataset.py"]),
-            ("4. Train model",                [sys.executable, "-u", "train.py"]),
-            ("5. Export to GGUF",             [sys.executable, "export_gguf.py"]),
+            ("1. Download open-source data",  [sys.executable, "download_data.py"]),
+            ("2. Generate base dataset",      [sys.executable, "create_dataset.py"]),
+            ("3. Generate NCERT + SSC GK",    [sys.executable, "create_ncert_ssc.py"]),
+            ("4. Generate school dataset",    [sys.executable, "create_school_dataset.py"]),
+            ("5. Train model",                [sys.executable, "-u", "train.py"]),
+            ("6. Export to GGUF",             [sys.executable, "export_gguf.py"]),
         ]
 
     start = time.time()

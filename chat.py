@@ -137,8 +137,11 @@ def main():
                         help=f"Gradient steps per correction (default: {LIVE_STEPS})")
     parser.add_argument("--no-learn", action="store_true",
                         help="Collect corrections only, no live update")
-    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--device", default="auto")
     args = parser.parse_args()
+
+    if args.device == "auto":
+        args.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     print("=" * 50)
     print("  suryaLLM — Live Learning Chat")

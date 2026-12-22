@@ -76,7 +76,10 @@ def save_checkpoint(model: Transformer, optimizer, step: int, loss: float, confi
 
 def train(resume: bool = False):
     train_config = TrainConfig()
-    device = train_config.device
+    if train_config.device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    else:
+        device = train_config.device
 
     print("=" * 60)
     print("  FROM-SCRATCH TRANSFORMER TRAINING")
@@ -84,15 +87,17 @@ def train(resume: bool = False):
         print("  MODE: Resume from checkpoint")
     print("=" * 60)
 
+    model_config = ModelConfig()
+
     train_loader, val_loader, tokenizer = prepare_data(
         data_dir=train_config.data_dir,
         tokenizer_path=train_config.tokenizer_path,
         vocab_size=train_config.vocab_size,
-        seq_len=256,
+        seq_len=model_config.max_seq_len,
         batch_size=train_config.batch_size,
     )
 
-    model_config = ModelConfig(vocab_size=tokenizer.vocab_size)
+    model_config.vocab_size = tokenizer.vocab_size
     model = Transformer(model_config).to(device)
 
     n_params = model.count_parameters()
@@ -156,7 +161,7 @@ def train(resume: bool = False):
 
             if global_step % 10 == 0:
                 elapsed = time.time() - start_time
-                tokens_per_sec = (global_step + 1) * train_config.batch_size * 256 / max(elapsed, 1)
+                tokens_per_sec = (global_step + 1) * train_config.batch_size * model_config.max_seq_len / max(elapsed, 1)
                 print(
                     f"  step {global_step:>6d}/{total_steps} | "
                     f"loss {loss.item():.4f} | "
