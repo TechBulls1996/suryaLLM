@@ -21,10 +21,10 @@ class TrainConfig:
     batch_size: int = 32
     learning_rate: float = 3e-4
     min_lr: float = 3e-5
-    max_epochs: int = 50
-    eval_interval: int = 100
+    max_epochs: int = 30
+    eval_interval: int = 200
     save_interval: int = 1000
-    warmup_steps: int = 100
+    warmup_steps: int = 150
     weight_decay: float = 0.1
     grad_clip: float = 1.0
     device: str = "cpu"
