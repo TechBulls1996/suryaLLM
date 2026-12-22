@@ -49,7 +49,7 @@ def load_model(device):
     model_config = ModelConfig(**cfg)
     model = Transformer(model_config).to(device)
     model.load_state_dict(checkpoint["model"])
-    tokenizer = Tokenizer.from_file(TOKENIZER_PATH)
+    tokenizer = Tokenizer.load(TOKENIZER_PATH)
     return model, tokenizer, model_config
 
 
