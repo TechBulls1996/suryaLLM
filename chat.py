@@ -85,7 +85,7 @@ def live_learn(model, tokenizer, optimizer, question, correct_answer, device, st
 
     total_loss = 0.0
     for step in range(steps):
-        logits = model(x)
+        logits, _ = model(x)
         loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))
         optimizer.zero_grad()
         loss.backward()
