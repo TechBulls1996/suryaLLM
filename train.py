@@ -5,8 +5,10 @@ Training loop with:
 - Gradient clipping
 - Periodic evaluation and checkpoint saving
 - Training progress with loss curves
+- Resume from checkpoint with --resume flag
 """
 
+import argparse
 import math
 import os
 import time
@@ -72,12 +74,14 @@ def save_checkpoint(model: Transformer, optimizer, step: int, loss: float, confi
     print(f"  Checkpoint saved: {path}")
 
 
-def train():
+def train(resume: bool = False):
     train_config = TrainConfig()
     device = train_config.device
 
     print("=" * 60)
     print("  FROM-SCRATCH TRANSFORMER TRAINING")
+    if resume:
+        print("  MODE: Resume from checkpoint")
     print("=" * 60)
 
     train_loader, val_loader, tokenizer = prepare_data(
@@ -106,13 +110,31 @@ def train():
         betas=(0.9, 0.95),
     )
 
+    global_step = 0
+    best_val_loss = float("inf")
+    start_epoch = 0
+
+    if resume:
+        ckpt_path = os.path.join(train_config.checkpoint_dir, "checkpoint_best.pt")
+        if os.path.exists(ckpt_path):
+            ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+            model.load_state_dict(ckpt["model"])
+            optimizer.load_state_dict(ckpt["optimizer"])
+            global_step = ckpt.get("step", 0)
+            best_val_loss = ckpt.get("loss", float("inf"))
+            steps_per_epoch = len(train_loader)
+            start_epoch = global_step // steps_per_epoch if steps_per_epoch > 0 else 0
+            print(f"  Resumed from step {global_step}, loss {best_val_loss:.4f}")
+        else:
+            print(f"  No checkpoint found at {ckpt_path}, training from scratch")
+
     total_steps = train_config.max_epochs * len(train_loader)
     print(f"Training for {train_config.max_epochs} epochs ({total_steps:,} steps)")
     print(f"  batch_size={train_config.batch_size}, lr={train_config.learning_rate}")
+    if resume and start_epoch > 0:
+        print(f"  Resuming from epoch {start_epoch + 1}")
     print("-" * 60)
 
-    global_step = 0
-    best_val_loss = float("inf")
     start_time = time.time()
 
     for epoch in range(train_config.max_epochs):
@@ -171,4 +193,7 @@ def train():
 
 
 if __name__ == "__main__":
-    train()
+    parser = argparse.ArgumentParser(description="Train suryaLLM")
+    parser.add_argument("--resume", action="store_true", help="Resume training from last checkpoint")
+    args = parser.parse_args()
+    train(resume=args.resume)

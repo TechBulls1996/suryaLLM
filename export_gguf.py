@@ -81,7 +81,7 @@ def export(checkpoint_path: str, tokenizer_path: str, output_path: str):
     writer.add_head_count(model_config.n_heads)
     writer.add_head_count_kv(model_config.n_kv_heads)
     writer.add_rope_freq_base(model_config.rope_theta)
-    writer.add_layer_norm_rms_epsilon(model_config.norm_eps)
+    writer.add_layer_norm_rms_eps(model_config.norm_eps)
 
     # Tokenizer metadata
     writer.add_tokenizer_model("gpt2")
