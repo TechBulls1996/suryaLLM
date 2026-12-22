@@ -1,15 +1,9 @@
 """Run the full pipeline: dataset -> train -> generate -> export."""
 
+import argparse
 import subprocess
 import sys
 import time
-
-STEPS = [
-    ("1. Generate base dataset",    [sys.executable, "create_dataset.py"]),
-    ("2. Generate NCERT + SSC GK",  [sys.executable, "create_ncert_ssc.py"]),
-    ("3. Train model",              [sys.executable, "-u", "train.py"]),
-    ("4. Export to GGUF",           [sys.executable, "export_gguf.py"]),
-]
 
 def run_step(label, cmd):
     print(f"\n{'='*60}")
@@ -21,12 +15,30 @@ def run_step(label, cmd):
         sys.exit(1)
 
 def main():
+    parser = argparse.ArgumentParser(description="suryaLLM full pipeline")
+    parser.add_argument("--resume", action="store_true",
+                        help="Skip dataset generation, resume training from last checkpoint")
+    args = parser.parse_args()
+
+    if args.resume:
+        steps = [
+            ("1. Resume training", [sys.executable, "-u", "train.py", "--resume"]),
+            ("2. Export to GGUF",  [sys.executable, "export_gguf.py"]),
+        ]
+    else:
+        steps = [
+            ("1. Generate base dataset",   [sys.executable, "create_dataset.py"]),
+            ("2. Generate NCERT + SSC GK", [sys.executable, "create_ncert_ssc.py"]),
+            ("3. Train model",             [sys.executable, "-u", "train.py"]),
+            ("4. Export to GGUF",          [sys.executable, "export_gguf.py"]),
+        ]
+
     start = time.time()
     print("=" * 60)
-    print("  suryaLLM — Full Pipeline")
+    print(f"  suryaLLM — {'Resume' if args.resume else 'Full'} Pipeline")
     print("=" * 60)
 
-    for label, cmd in STEPS:
+    for label, cmd in steps:
         run_step(label, cmd)
 
     elapsed = time.time() - start
