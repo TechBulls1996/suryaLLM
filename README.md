@@ -4,10 +4,12 @@ A from-scratch LLM built in PyTorch for learning purposes. Implements a LLaMA-st
 
 ## Architecture
 
-- **Model**: LLaMA-style decoder-only transformer (~7.2M parameters)
+- **Model**: LLaMA-style decoder-only transformer (~30M parameters)
 - **Tokenizer**: Byte Pair Encoding (BPE) built from scratch
 - **Features**: RMSNorm, Rotary Position Embeddings (RoPE), SwiGLU activation, Grouped Query Attention
-- **Config**: dim=288, 6 layers, 6 heads, vocab=4096, context=256 tokens
+- **RAG**: BM25-based knowledge retrieval for accurate answers
+- **Distillation**: Learn from bigger Ollama models (Llama, Mistral, etc.)
+- **Config**: dim=512, 8 layers, 8 heads, vocab=8192, context=512 tokens
 
 ## Project Structure
 
@@ -19,13 +21,19 @@ A from-scratch LLM built in PyTorch for learning purposes. Implements a LLaMA-st
 ├── train.py            # Training loop (AdamW, cosine LR, gradient clipping)
 ├── generate.py         # Interactive text generation (top-k, top-p sampling)
 ├── export_gguf.py      # Export trained model to GGUF format
-├── create_dataset.py   # Script to generate Q&A + GK training data
-├── create_ncert_ssc.py # NCERT Class 1-12 + SSC GK India dataset
-├── chat.py             # Interactive chat with feedback loop + auto-retrain
-├── run_all.py          # Single command to run full pipeline
-├── Modelfile           # Ollama model configuration
-├── data/               # Training text files (.txt) + corrections
-└── checkpoints/        # Saved model checkpoints & tokenizer
+├── create_dataset.py        # Script to generate Q&A + GK training data
+├── create_ncert_ssc.py      # NCERT Class 1-12 + SSC GK India dataset
+├── create_school_dataset.py # Comprehensive 12th grade 5-subject dataset
+├── create_rag_dataset.py    # RAG-format training data (context + Q + A)
+├── download_data.py         # Download 50MB open-source data (WikiText, Gutenberg)
+├── distill_from_ollama.py   # Knowledge distillation from Ollama models
+├── knowledge_base.py        # BM25 knowledge base for RAG
+├── rag_chat.py              # RAG-enhanced smart chat (recommended)
+├── chat.py                  # Basic chat with live learning
+├── run_all.py               # Single command to run full pipeline
+├── Modelfile                # Ollama model configuration
+├── data/                    # Training text files (.txt) + corrections
+└── checkpoints/             # Saved model checkpoints, tokenizer & knowledge base
 ```
 
 ## Setup
@@ -163,14 +171,51 @@ python run_all.py --resume    # resume training + export
 python train.py --resume      # resume training only
 ```
 
+## RAG Chat (Recommended)
+
+RAG (Retrieval-Augmented Generation) retrieves relevant knowledge before answering, so even a small model gives accurate answers:
+
+```bash
+python rag_chat.py                    # RAG-enhanced chat
+python rag_chat.py --rebuild          # rebuild knowledge base from data/
+python rag_chat.py --no-rag           # disable RAG, use raw model
+python rag_chat.py --top-k 5          # retrieve more context chunks
+```
+
+RAG commands:
+- `:add <text>` — add new knowledge instantly (no retraining!)
+- `:search <query>` — test what the retrieval finds
+- `:stats` — knowledge base statistics
+- `:rag on/off` — toggle RAG on/off
+- `:save` — save knowledge base
+
+## Knowledge Distillation from Ollama
+
+Use a bigger model (Llama 3, Mistral, Phi-3) as a teacher to generate training data:
+
+```bash
+ollama pull llama3                                     # get a teacher model
+python distill_from_ollama.py                          # generate ~200 Q&A pairs
+python distill_from_ollama.py --model mistral          # use specific model
+python distill_from_ollama.py --count 500              # more pairs
+python distill_from_ollama.py --topics science,history # specific topics
+python distill_from_ollama.py --list-models            # show available models
+```
+
+After distillation:
+```bash
+python run_all.py --resume    # retrain with new data
+python rag_chat.py --rebuild  # rebuild knowledge base
+```
+
 ## Tips for Better Results
 
-1. **More data**: Add more `.txt` files to `data/`. Aim for 1MB+ of text.
-2. **Use chat.py**: Chat with the model and correct wrong answers — the feedback loop steadily improves it.
-3. **More epochs**: Increase `max_epochs` in `config.py`. 50-100 epochs works well.
-4. **Adjust temperature**: Lower temperature (0.3-0.5) gives more focused output; higher (0.8-1.0) gives more creative output.
-5. **Bigger model**: Increase `dim`, `n_layers`, `n_heads` in config — but training will be slower on CPU.
-6. **Use GPU**: Train on Lightning AI or Google Colab for 50-100x speedup.
+1. **Use RAG chat**: `python rag_chat.py` — retrieves knowledge before answering, far more accurate.
+2. **Distill from Ollama**: Use `distill_from_ollama.py` to generate training data from bigger models.
+3. **More data**: Add `.txt` files to `data/` or use `download_data.py` for open-source data.
+4. **Use GPU**: Train on Lightning AI or Google Colab for 50-100x speedup.
+5. **Adjust temperature**: Lower (0.3-0.5) for focused output; higher (0.8-1.0) for creative output.
+6. **Add knowledge on the fly**: Use `:add` in RAG chat — instant, no retraining needed.
 
 ## Requirements
 
