@@ -22,17 +22,20 @@ def main():
 
     if args.resume:
         steps = [
-            ("1. Resume training", [sys.executable, "-u", "train.py", "--resume"]),
-            ("2. Export to GGUF",  [sys.executable, "export_gguf.py"]),
+            ("1. Resume training",           [sys.executable, "-u", "train.py", "--resume"]),
+            ("2. Build knowledge base",      [sys.executable, "knowledge_base.py"]),
+            ("3. Export to GGUF",            [sys.executable, "export_gguf.py"]),
         ]
     else:
         steps = [
-            ("1. Download open-source data",  [sys.executable, "download_data.py"]),
-            ("2. Generate base dataset",      [sys.executable, "create_dataset.py"]),
-            ("3. Generate NCERT + SSC GK",    [sys.executable, "create_ncert_ssc.py"]),
-            ("4. Generate school dataset",    [sys.executable, "create_school_dataset.py"]),
-            ("5. Train model",                [sys.executable, "-u", "train.py"]),
-            ("6. Export to GGUF",             [sys.executable, "export_gguf.py"]),
+            ("1. Download open-source data", [sys.executable, "download_data.py"]),
+            ("2. Generate base dataset",     [sys.executable, "create_dataset.py"]),
+            ("3. Generate NCERT + SSC GK",   [sys.executable, "create_ncert_ssc.py"]),
+            ("4. Generate school dataset",   [sys.executable, "create_school_dataset.py"]),
+            ("5. Generate RAG dataset",      [sys.executable, "create_rag_dataset.py"]),
+            ("6. Train model",               [sys.executable, "-u", "train.py"]),
+            ("7. Build knowledge base",      [sys.executable, "knowledge_base.py"]),
+            ("8. Export to GGUF",            [sys.executable, "export_gguf.py"]),
         ]
 
     start = time.time()
@@ -51,7 +54,8 @@ def main():
     print(f"  All done in {mins}m {secs}s")
     print(f"{'='*60}")
     print(f"\nNext steps:")
-    print(f"  python generate.py                    # test generation")
+    print(f"  python rag_chat.py                    # RAG-enhanced chat (recommended)")
+    print(f"  python generate.py                    # test raw generation")
     print(f"  ollama create suryallm -f Modelfile   # load into Ollama")
     print(f"  ollama run suryallm                   # chat with your model")
 
