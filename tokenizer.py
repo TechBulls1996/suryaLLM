@@ -93,13 +93,13 @@ class Tokenizer:
             self.vocab[idx] = self.vocab[p0] + self.vocab[p1]
 
     def encode(self, text: str) -> list[int]:
-        chunks = []
+        result: list[int] = []
         i = 0
         while i < len(text):
             matched = False
             for special, idx in self.special_tokens.items():
                 if text[i:].startswith(special):
-                    chunks.append([idx])
+                    result.append(idx)
                     i += len(special)
                     matched = True
                     break
@@ -110,20 +110,36 @@ class Tokenizer:
                     if pos != -1 and pos < next_special:
                         next_special = pos
                 chunk = text[i:next_special]
-                tokens = list(chunk.encode("utf-8"))
-                tokens = self._apply_merges(tokens)
-                chunks.append(tokens)
+                # Encode line-by-line to keep each _apply_merges call fast
+                for line in chunk.split("\n"):
+                    if line:
+                        tokens = list(line.encode("utf-8"))
+                        tokens = self._apply_merges(tokens)
+                        result.extend(tokens)
+                    result.append(ord("\n"))
+                # Remove trailing newline added by split
+                if result and result[-1] == ord("\n"):
+                    result.pop()
                 i = next_special
 
-        return [t for chunk in chunks for t in chunk]
+        return result
 
     def _apply_merges(self, ids: list[int]) -> list[int]:
-        while len(ids) >= 2:
-            counts = self._get_pair_counts(ids)
-            pair = min(counts, key=lambda p: self.merges.get(p, float("inf")))
-            if pair not in self.merges:
+        if len(ids) < 2:
+            return ids
+        while True:
+            # Only check pairs that actually exist in our merge table
+            best_pair = None
+            best_rank = float("inf")
+            for j in range(len(ids) - 1):
+                pair = (ids[j], ids[j + 1])
+                rank = self.merges.get(pair, float("inf"))
+                if rank < best_rank:
+                    best_rank = rank
+                    best_pair = pair
+            if best_pair is None or best_rank == float("inf"):
                 break
-            ids = self._merge_pair(ids, pair, self.merges[pair])
+            ids = self._merge_pair(ids, best_pair, self.merges[best_pair])
         return ids
 
     def decode(self, ids: list[int]) -> str:

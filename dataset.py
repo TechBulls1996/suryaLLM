@@ -80,6 +80,13 @@ def prepare_data(
     token_ids = torch.tensor(token_ids, dtype=torch.long)
     print(f"  {len(token_ids):,} tokens")
 
+    min_tokens = seq_len * batch_size * 2
+    if len(token_ids) < min_tokens:
+        raise ValueError(
+            f"Not enough data: got {len(token_ids):,} tokens, need at least {min_tokens:,}.\n"
+            f"Add more .txt files to {data_dir}/ (aim for at least 1 MB of text)."
+        )
+
     split_idx = int(len(token_ids) * (1 - val_split))
     train_ids = token_ids[:split_idx]
     val_ids = token_ids[split_idx:]
