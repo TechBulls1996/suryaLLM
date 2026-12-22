@@ -1,0 +1,4 @@
+torch>=2.0.0
+numpy
+tqdm
+gguf>=0.6.0
