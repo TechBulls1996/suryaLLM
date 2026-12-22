@@ -20,8 +20,11 @@ A from-scratch LLM built in PyTorch for learning purposes. Implements a LLaMA-st
 ├── generate.py         # Interactive text generation (top-k, top-p sampling)
 ├── export_gguf.py      # Export trained model to GGUF format
 ├── create_dataset.py   # Script to generate Q&A + GK training data
+├── create_ncert_ssc.py # NCERT Class 1-12 + SSC GK India dataset
+├── chat.py             # Interactive chat with feedback loop + auto-retrain
+├── run_all.py          # Single command to run full pipeline
 ├── Modelfile           # Ollama model configuration
-├── data/               # Training text files (.txt)
+├── data/               # Training text files (.txt) + corrections
 └── checkpoints/        # Saved model checkpoints & tokenizer
 ```
 
@@ -129,12 +132,45 @@ Autoregressive text generation with:
 - **Top-k** sampling (only consider top k tokens)
 - **Top-p** (nucleus) sampling (consider tokens covering p probability mass)
 
+## Chat with Feedback (Auto-Improve)
+
+Chat with the model and correct wrong answers. Corrections are saved and the model retrains automatically:
+
+```bash
+python chat.py                    # chat + auto-retrain every 10 corrections
+python chat.py --retrain-every 5  # retrain after every 5 corrections
+python chat.py --no-retrain       # collect corrections only, retrain later
+```
+
+How it works:
+1. You ask a question
+2. Model answers
+3. Press Enter if correct, or type the right answer
+4. Corrections save to `data/corrections.txt`
+5. After enough corrections, model auto-retrains and reloads
+
+Commands during chat:
+- `:retrain` — retrain now with collected corrections
+- `:stats` — show correction count
+- `:quit` — exit (offers to retrain if corrections pending)
+
+## Resume Training
+
+Add new data or corrections, then resume without starting over:
+
+```bash
+python run_all.py --resume    # resume training + export
+python train.py --resume      # resume training only
+```
+
 ## Tips for Better Results
 
 1. **More data**: Add more `.txt` files to `data/`. Aim for 1MB+ of text.
-2. **More epochs**: Increase `max_epochs` in `config.py`. 50-100 epochs works well.
-3. **Adjust temperature**: Lower temperature (0.3-0.5) gives more focused output; higher (0.8-1.0) gives more creative output.
-4. **Bigger model**: Increase `dim`, `n_layers`, `n_heads` in config — but training will be slower on CPU.
+2. **Use chat.py**: Chat with the model and correct wrong answers — the feedback loop steadily improves it.
+3. **More epochs**: Increase `max_epochs` in `config.py`. 50-100 epochs works well.
+4. **Adjust temperature**: Lower temperature (0.3-0.5) gives more focused output; higher (0.8-1.0) gives more creative output.
+5. **Bigger model**: Increase `dim`, `n_layers`, `n_heads` in config — but training will be slower on CPU.
+6. **Use GPU**: Train on Lightning AI or Google Colab for 50-100x speedup.
 
 ## Requirements
 
